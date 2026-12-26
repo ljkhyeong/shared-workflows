@@ -1,0 +1,32 @@
+name: 이미지 액션 검증
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./actions/bake
+        with:
+          files: tests/docker-bake.hcl
+      - uses: ./actions/scan
+        with:
+          image: ci-sample:production
+          report: trivy.json
+      - name: 검사한 이미지와 저장·복원한 이미지 비교
+        run: |
+          before=$(docker image inspect ci-sample:production --format '{{.Id}}')
+          jq -e --arg id "$before" '.Metadata.ImageID == $id' trivy.json
+          docker save ci-sample:production > "$RUNNER_TEMP/image.tar"
+          docker image rm ci-sample:production
+          docker load -i "$RUNNER_TEMP/image.tar"
+          test "$before" = "$(docker image inspect ci-sample:production --format '{{.Id}}')"
+      - name: 실제 게시 없이 발행 조건 검증
+        run: bash tests/publish.sh

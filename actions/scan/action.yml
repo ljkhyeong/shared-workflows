@@ -1,0 +1,24 @@
+name: Trivy
+description: 로컬 이미지의 취약점, 비밀값과 OS 지원 종료를 검사하고 JSON으로 기록한다.
+inputs:
+  image:
+    description: 현재 실행기에 적재된 이미지 참조
+    required: true
+  report:
+    description: JSON 보고서 경로
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      env:
+        TRIVY_EXIT_ON_EOL: '1'
+        TRIVY_IMAGE_SRC: docker
+      with:
+        image-ref: ${{ inputs.image }}
+        format: json
+        output: ${{ inputs.report }}
+        exit-code: '1'
+        vuln-type: os,library
+        scanners: vuln,secret
+        severity: HIGH,CRITICAL

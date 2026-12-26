@@ -14,3 +14,17 @@
 ## 저장소 설정 검증
 
 [validate.yml](.github/workflows/validate.yml)은 PR과 main 푸시에서 동작한다. 다른 저장소에서는 workflow_call로 호출한다. 별도 입력이나 시크릿은 필요 없다. 호출한 저장소의 YAML과 JSON 문법을 확인하고 actionlint로 워크플로를 검사한다. Kubernetes 스키마와 실제 배포 상태는 별도 검증 대상이다.
+
+## 컨테이너 이미지
+
+각 액션은 `actions/<이름>` 경로와 검증한 전체 커밋 SHA로 호출한다. Linux 실행기에 Docker와 jq가 필요하다.
+
+| 액션 | 입력 | 결과 |
+| --- | --- | --- |
+| bake | files, 선택 사항인 cache-settings | 현재 실행기에 Bake 이미지를 적재 |
+| scan | image, report | 로컬 이미지를 검사하고 JSON 저장. HIGH·CRITICAL, 비밀값 또는 OS 지원 종료 시 실패 |
+| publish-ghcr | image, token | 소유자 계정의 GHCR에 커밋 SHA 태그로 발행하고 digest 출력 |
+
+호출자는 Bake 대상과 캐시, 테스트, 보고서 보관을 관리한다. 빌드와 검사에는 패키지 쓰기 권한을 주지 않는다. 여러 이미지를 검사할 때 실패 결과를 모은 경우 반드시 전체 성공을 확인한 뒤 저장한다.
+
+발행 작업은 main 푸시 또는 수동 실행에서만 사용한다. 모든 필수 검사 통과 이후 같은 실행의 검증 이미지를 복원하고 최신 커밋인지 확인한다. 로컬 태그는 `<image>:production`이며 OCI source는 호출 저장소 URL, revision은 커밋 SHA와 일치해야 한다. 발행 단계에만 packages 쓰기 권한이 있는 토큰을 전달한다. 실제 게시 없이 `bash tests/publish.sh`로 거부 조건과 digest 반환을 확인할 수 있다.
