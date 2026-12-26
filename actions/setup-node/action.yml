@@ -1,0 +1,28 @@
+name: Node.js 빌드 환경
+description: 버전 또는 버전 파일로 Node.js를 설치하고 잠금 파일이 지정된 경우에만 npm 캐시를 사용한다.
+inputs:
+  node-version:
+    description: 설치할 Node.js 버전
+    required: false
+  node-version-file:
+    description: .nvmrc 등 버전 파일의 경로
+    required: false
+  lockfile:
+    description: npm 캐시 기준 파일의 저장소 상대 경로
+    required: false
+runs:
+  using: composite
+  steps:
+    - name: Node.js 버전 입력 확인
+      if: (inputs.node-version == '') == (inputs.node-version-file == '')
+      shell: bash
+      run: |
+        echo "::error::node-version과 node-version-file 중 하나만 지정하세요."
+        exit 1
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: ${{ inputs.node-version }}
+        node-version-file: ${{ inputs.node-version-file }}
+        package-manager-cache: false
+        cache: ${{ inputs.lockfile != '' && 'npm' || '' }}
+        cache-dependency-path: ${{ inputs.lockfile }}

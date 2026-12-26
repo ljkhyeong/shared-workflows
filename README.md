@@ -2,6 +2,13 @@
 
 서비스 저장소에서 호출할 빌드와 검증 절차를 관리한다. 현재는 이전 준비 단계다.
 
+## 빌드 환경
+
+checkout 후 각 복합 액션을 검증된 전체 커밋 SHA로 호출한다. 의존성 설치와 테스트는 호출 저장소에서 실행한다.
+
+- [setup-jvm](actions/setup-jvm/action.yml)에 java-version과 gradle-mode를 지정한다. default는 Gradle 기본 캐시를 사용하고 uncached는 캐시를 끈다. 두 모드 모두 Wrapper를 검증한다. skip은 JAR 실행이나 별도 의존성 제출 작업처럼 JDK만 필요한 경우에 쓴다.
+- [setup-node](actions/setup-node/action.yml)에 node-version 또는 node-version-file 중 하나를 지정한다. lockfile에 저장소 기준 package-lock.json 경로를 지정한 경우에만 npm 캐시를 사용한다.
+
 ## 첫 적용 기준
 
 - 이미지 빌드와 스캔은 같은 산출물을 사용한다. 전체 CI가 성공하면 검사한 이미지를 재빌드 없이 GHCR에 발행하고 digest를 반환한다.
@@ -14,3 +21,17 @@
 ## 저장소 설정 검증
 
 [validate.yml](.github/workflows/validate.yml)은 PR과 main 푸시에서 동작한다. 다른 저장소에서는 workflow_call로 호출한다. 별도 입력이나 시크릿은 필요 없다. 호출한 저장소의 YAML과 JSON 문법을 확인하고 actionlint로 워크플로를 검사한다. Kubernetes 스키마와 실제 배포 상태는 별도 검증 대상이다.
+
+## 컨테이너 이미지
+
+각 액션은 `actions/<이름>` 경로와 검증한 전체 커밋 SHA로 호출한다. Linux 실행기에 Docker와 jq가 필요하다.
+
+| 액션 | 입력 | 결과 |
+| --- | --- | --- |
+| bake | files, 선택 사항인 cache-settings | 현재 실행기에 Bake 이미지를 적재 |
+| scan | image, report | 로컬 이미지를 검사하고 JSON 저장. HIGH·CRITICAL, 비밀값 또는 OS 지원 종료 시 실패 |
+| publish-ghcr | image, token | 소유자 계정의 GHCR에 커밋 SHA 태그로 발행하고 digest 출력 |
+
+호출자는 Bake 대상과 캐시, 테스트, 보고서 보관을 관리한다. 빌드와 검사에는 패키지 쓰기 권한을 주지 않는다. 여러 이미지를 검사할 때 실패 결과를 모은 경우 반드시 전체 성공을 확인한 뒤 저장한다.
+
+발행 작업은 main 푸시 또는 수동 실행에서만 사용한다. 모든 필수 검사 통과 이후 같은 실행의 검증 이미지를 복원하고 최신 커밋인지 확인한다. 로컬 태그는 `<image>:production`이며 OCI source는 호출 저장소 URL, revision은 커밋 SHA와 일치해야 한다. 발행 단계에만 packages 쓰기 권한이 있는 토큰을 전달한다. 실제 게시 없이 `bash tests/publish.sh`로 거부 조건과 digest 반환을 확인할 수 있다.

@@ -1,0 +1,30 @@
+name: JVM 빌드 환경
+description: Temurin을 설치하고 작업에 맞춰 Gradle Wrapper 검증과 캐시를 설정한다.
+inputs:
+  java-version:
+    description: 설치할 Temurin 버전
+    required: true
+  gradle-mode:
+    description: 기본 캐시 사용(default), 캐시 제외(uncached), JDK만 설치(skip)
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Gradle 설정 확인
+      shell: bash
+      env:
+        MODE: ${{ inputs.gradle-mode }}
+      run: |
+        case "$MODE" in
+          default|uncached|skip) ;;
+          *) echo "::error::gradle-mode는 default, uncached, skip 중 하나여야 합니다."; exit 1 ;;
+        esac
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: ${{ inputs.java-version }}
+    - if: inputs.gradle-mode != 'skip'
+      uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+      with:
+        validate-wrappers: true
+        cache-disabled: ${{ inputs.gradle-mode == 'uncached' }}
