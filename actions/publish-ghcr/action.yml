@@ -1,0 +1,22 @@
+name: GHCR
+description: 현재 커밋의 검증 이미지를 재빌드 없이 GHCR에 게시한다.
+inputs:
+  image:
+    description: 로컬 이미지 이름과 GHCR 패키지 이름에 공통으로 사용할 이름
+    required: true
+  token:
+    description: 호출 저장소의 패키지 쓰기 토큰
+    required: true
+outputs:
+  digest:
+    description: GHCR에 게시한 이미지 digest
+    value: ${{ steps.publish.outputs.digest }}
+runs:
+  using: composite
+  steps:
+    - id: publish
+      shell: bash
+      env:
+        IMAGE_NAME: ${{ inputs.image }}
+        GHCR_TOKEN: ${{ inputs.token }}
+      run: bash "$GITHUB_ACTION_PATH/publish.sh"

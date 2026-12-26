@@ -1,0 +1,21 @@
+name: Docker Bake
+description: 호출 저장소의 Bake 정의로 이미지를 빌드하고 같은 실행기의 Docker에 적재한다.
+inputs:
+  files:
+    description: Bake 파일 경로
+    required: true
+  cache-settings:
+    description: 대상별 Bake 캐시 설정
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+    - uses: docker/bake-action@5be5f02ff8819ecd3092ea6b2e6261c31774f2b4 # v6
+      with:
+        source: .
+        files: ${{ inputs.files }}
+        load: true
+        push: false
+        set: ${{ inputs.cache-settings }}
