@@ -2,6 +2,13 @@
 
 서비스 저장소에서 호출할 빌드와 검증 절차를 관리한다. 현재는 이전 준비 단계다.
 
+## 빌드 환경
+
+checkout 후 각 복합 액션을 검증된 전체 커밋 SHA로 호출한다. 의존성 설치와 테스트는 호출 저장소에서 실행한다.
+
+- [setup-jvm](actions/setup-jvm/action.yml)에 java-version과 gradle-mode를 지정한다. default는 Gradle 기본 캐시를 사용하고 uncached는 캐시를 끈다. 두 모드 모두 Wrapper를 검증한다. skip은 JAR 실행이나 별도 의존성 제출 작업처럼 JDK만 필요한 경우에 쓴다.
+- [setup-node](actions/setup-node/action.yml)에 node-version 또는 node-version-file 중 하나를 지정한다. lockfile에 저장소 기준 package-lock.json 경로를 지정한 경우에만 npm 캐시를 사용한다.
+
 ## 첫 적용 기준
 
 - 이미지 빌드와 스캔은 같은 산출물을 사용한다. 전체 CI가 성공하면 검사한 이미지를 재빌드 없이 GHCR에 발행하고 digest를 반환한다.

@@ -1,0 +1,48 @@
+name: 빌드 환경 검증
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  environments:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      matrix:
+        include:
+          - java: '21'
+            gradle: default
+          - java: '25'
+            gradle: uncached
+          - java: '25'
+            gradle: skip
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./actions/setup-jvm
+        with:
+          java-version: ${{ matrix.java }}
+          gradle-mode: ${{ matrix.gradle }}
+      - name: 테스트용 버전 파일과 잠금 파일 준비
+        if: matrix.gradle == 'default'
+        run: |
+          echo 22 > .nvmrc
+          echo '{"name":"sample","version":"1.0.0","lockfileVersion":3,"packages":{}}' > package-lock.json
+      - uses: ./actions/setup-node
+        if: matrix.gradle == 'default'
+        with:
+          node-version-file: .nvmrc
+          lockfile: package-lock.json
+      - uses: ./actions/setup-node
+        if: matrix.gradle != 'default'
+        with:
+          node-version: '22'
+      - name: 실행 중인 JDK와 Node.js 버전 확인
+        env:
+          EXPECTED_JAVA: ${{ matrix.java }}
+        run: |
+          javac -version | grep -E "^javac ${EXPECTED_JAVA}([.]|$)"
+          node -e "require('node:assert').strictEqual(process.versions.node.split('.')[0], '22')"
