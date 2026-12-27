@@ -21,7 +21,19 @@ case "$1" in
     fi ;;
   login) grep -qx fixture && echo login >> "$GITHUB_STEP_SUMMARY" ;;
   tag) test "$2" = sample:production ;;
-  push) test "$2" = "ghcr.io/example/sample:$GITHUB_SHA" ;;
+  push)
+    test "$2" = "ghcr.io/example/sample:$GITHUB_SHA"
+    echo "$2" >> "$GITHUB_STEP_SUMMARY.push"
+    case "${scenario:-ok}" in
+      transient|persistent)
+        if [[ $scenario == persistent || $(wc -l < "$GITHUB_STEP_SUMMARY.push") -eq 1 ]]; then
+          echo 'abc123: Pushed'
+          echo 'error from registry: denied' >&2
+          exit 1
+        fi ;;
+      scope) echo 'error from registry: denied: permission_denied: write_package' >&2; exit 1 ;;
+      early) echo 'error from registry: denied' >&2; exit 1 ;;
+    esac ;;
   *) exit 1 ;;
 esac
 DOCKER
@@ -35,3 +47,27 @@ if digest=invalid bash "$publish" 2>/dev/null; then exit 1; fi
 test ! -e "$GITHUB_OUTPUT"
 bash "$publish"
 grep -Fx "digest=$digest" "$GITHUB_OUTPUT"
+
+cat > "$work/sleep" <<'SLEEP'
+#!/usr/bin/env bash
+test "$1" = 20 && echo wait >> "$GITHUB_STEP_SUMMARY.wait"
+SLEEP
+chmod +x "$work/sleep"
+for scenario in transient persistent scope early; do
+  : > "$GITHUB_STEP_SUMMARY.push"
+  : > "$GITHUB_STEP_SUMMARY.wait"
+  : > "$GITHUB_OUTPUT"
+  if scenario="$scenario" bash "$publish"; then
+    test "$scenario" = transient
+    grep -Fx "digest=$digest" "$GITHUB_OUTPUT"
+  else
+    test "$scenario" != transient
+    test ! -s "$GITHUB_OUTPUT"
+  fi
+  case "$scenario" in
+    transient|persistent) expected=2 ;;
+    *) expected=1 ;;
+  esac
+  test "$(wc -l < "$GITHUB_STEP_SUMMARY.push")" -eq "$expected"
+  test "$(wc -l < "$GITHUB_STEP_SUMMARY.wait")" -eq "$((expected - 1))"
+done

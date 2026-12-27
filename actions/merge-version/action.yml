@@ -1,0 +1,26 @@
+name: 검증된 버전 변경 병합
+description: main에서 생성한 단일 파일 변경을 봇 PR로 검증하고 동일 커밋만 병합한다.
+inputs:
+  file:
+    description: 버전 파일 경로
+    required: true
+  branch:
+    description: 자동화 브랜치
+    required: true
+  workflow:
+    description: 브랜치 검사 워크플로 파일명
+    required: true
+  publish:
+    description: 병합 후 main에서도 실행
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        FILE: ${{ inputs.file }}
+        BRANCH: ${{ inputs.branch }}
+        WORKFLOW: ${{ inputs.workflow }}
+        PUBLISH: ${{ inputs.publish }}
+      run: bash "$GITHUB_ACTION_PATH/merge.sh"
