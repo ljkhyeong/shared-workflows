@@ -1,0 +1,32 @@
+name: GitOps 릴리스 전달
+description: 전용 앱의 단기 토큰으로 같은 소유자의 GitOps 워크플로를 호출한다.
+inputs:
+  client-id:
+    description: GitHub App Client ID
+    required: true
+  private-key:
+    description: 환경 Secret에서 전달한 앱 개인키
+    required: true
+  workflow:
+    description: gitops 저장소의 수신 워크플로 파일명
+    required: true
+  release:
+    description: 게시가 완료된 원본 실행 번호
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: app
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: ${{ github.repository_owner }}
+        repositories: gitops
+        permission-actions: write
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ steps.app.outputs.token }}
+        WORKFLOW: ${{ inputs.workflow }}
+        RELEASE: ${{ inputs.release }}
+      run: bash "$GITHUB_ACTION_PATH/dispatch.sh"
