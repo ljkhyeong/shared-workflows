@@ -23,7 +23,19 @@ trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 printf '%s' "$token" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
 unset token
 docker tag "$local_image" "$image:$GITHUB_SHA"
-docker push "$image:$GITHUB_SHA"
+# 신규 패키지는 병렬 매니페스트 게시 중 일부만 저장된 뒤 거절될 수 있다.
+# 로그인·토큰 범위 오류는 재시도하지 않고 동일한 로컬 이미지와 태그를 한 번만 재전송한다.
+target="$image:$GITHUB_SHA"
+log="$DOCKER_CONFIG/push.log"
+docker push "$target" 2>&1 | tee "$log" || {
+  result=$?
+  if ! grep -Fxq 'error from registry: denied' "$log" || ! grep -Eq ': (Pushed|Mounted from .+|Layer already exists)$' "$log"; then
+    exit "$result"
+  fi
+  echo '::warning::GHCR 레이어 전송 후 게시 거절. 20초 후 같은 태그로 한 번 더 시도합니다.'
+  sleep 20
+  docker push "$target"
+}
 digest=$(docker image inspect "$image:$GITHUB_SHA" | jq -er --arg prefix "$image@" '
   [.[0].RepoDigests[] | select(startswith($prefix)) | ltrimstr($prefix)] |
   if length == 1 then .[0] else error("게시한 이미지 digest를 특정할 수 없습니다.") end')
