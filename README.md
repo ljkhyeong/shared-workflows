@@ -43,3 +43,9 @@ checkout 후 각 복합 액션을 검증된 전체 커밋 SHA로 호출한다. �
 `actions/merge-version`은 최신 main을 체크아웃한 작업에서 호출한다. 호출자가 신뢰하는 릴리스로 기존 버전 파일 하나를 생성하고 file, branch, workflow를 지정한다. contents, pull-requests, actions 쓰기 권한과 검사 대기를 포함한 제한 시간이 필요하다. 브랜치 검사 워크플로는 읽기 전용으로 실행하며 필수 검사 실패를 무시하지 않는다.
 
 봇 PR의 기준 커밋, 대상 커밋과 검사 실행을 대조한 뒤 squash 병합한다. publish가 true이면 병합 후 같은 워크플로를 main에서 실행한다. 병합 후 호출만 실패하면 main에서 해당 워크플로를 직접 실행한다.
+
+## GitOps 이벤트 전달
+
+`actions/dispatch-gitops`는 원본 저장소 main의 성공한 게시 작업을 workflow_run으로 받아 호출한다. 호출자는 저장소, 브랜치, 워크플로 경로와 원본 이벤트를 제한하고 소스 체크아웃 없이 보호된 환경에서 client-id, private-key, workflow, release를 전달한다.
+
+앱은 같은 소유자의 gitops에만 설치하고 Actions 쓰기 권한을 준다. 이 권한은 다른 워크플로 실행과 관리에도 사용할 수 있다. 작업이 끝나면 토큰을 폐기한다. 수신자는 release를 최신 실행과 대조하고 GitOps 자체 권한으로만 변경한다. 일시적인 HTTP 오류와 연결 거절, 시간 초과는 최대 두 번 재시도한다. 응답 번호는 요청 접수를 뜻하며 최종 병합은 수신 실행에서 확인한다.

@@ -32,3 +32,5 @@ jobs:
         run: bash tests/publish.sh
       - name: 임시 저장소에서 버전 PR 병합 조건 검증
         run: bash tests/merge-version.sh
+      - name: GitOps 이벤트 요청과 재시도 검사
+        run: python3 tests/dispatch-gitops.py
