@@ -30,3 +30,5 @@ jobs:
           test "$before" = "$(docker image inspect ci-sample:production --format '{{.Id}}')"
       - name: 실제 게시 없이 발행 조건 검증
         run: bash tests/publish.sh
+      - name: 임시 저장소에서 버전 PR 병합 조건 검증
+        run: bash tests/merge-version.sh
